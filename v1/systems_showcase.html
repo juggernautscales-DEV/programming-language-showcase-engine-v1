@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Systems Language Showcase</title>
+<style>
+@font-face{font-family:Inter;src:local("Inter"),local("Segoe UI"),local("Roboto"),local("SF Pro Text")}
+:root{
+  --bg:#0b0f14;
+  --bg2:#0e131a;
+  --panel:rgba(20,24,31,0.6);
+  --border:rgba(255,255,255,0.08);
+  --text:#e6e9ef;
+  --muted:#98a2b3;
+  --accent:#4db4ff;
+  --accent2:#1f6feb;
+  --error:#ff4d6d;
+  --warn:#f6c021;
+  --ok:#23d18b;
+  --alloc-bg1:rgba(77,180,255,0.22);
+  --alloc-bg2:rgba(77,180,255,0.08);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  background:
+    radial-gradient(1200px 600px at 20% 0%, rgba(77,180,255,0.08), transparent 60%),
+    radial-gradient(1000px 500px at 80% 100%, rgba(35,209,139,0.07), transparent 60%),
+    linear-gradient(180deg, var(--bg), var(--bg2));
+  color:var(--text);
+  font-family:Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+  letter-spacing:.01em;
+}
+.wrap{
+  max-width:1200px;
+  margin:0 auto;
+  padding:28px 24px 40px;
+}
+.header{
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  margin-bottom:18px;
+}
+.title{
+  font-size:28px;
+  font-weight:600;
+  line-height:1.2;
+  letter-spacing:.02em;
+}
+.subtitle{
+  font-size:13px;
+  color:var(--muted);
+  margin-top:6px;
+}
+.segmented{
+  display:flex;
+  gap:10px;
+  background:rgba(255,255,255,0.04);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:6px;
+  backdrop-filter:saturate(120%) blur(8px);
+}
+.segmented button{
+  appearance:none;
+  border:none;
+  padding:10px 12px;
+  border-radius:9px;
+  font-size:13px;
+  color:var(--text);
+  background:transparent;
+  transition:all .2s ease;
+  cursor:pointer;
+}
+.segmented button.active{
+  background:linear-gradient(180deg, rgba(77,180,255,0.20), rgba(77,180,255,0.08));
+  box-shadow:0 0 0 1px rgba(77,180,255,0.28) inset, 0 8px 24px rgba(77,180,255,0.18);
+}
+.grid{
+  display:grid;
+  grid-template-columns:1.2fr .8fr .8fr;
+  grid-template-rows:auto auto;
+  gap:16px;
+  grid-template-areas:
+    "memory cpu exec"
+    "alerts alerts exec";
+}
+.panel{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:16px;
+  padding:16px;
+  backdrop-filter:saturate(120%) blur(10px);
+  box-shadow:0 20px 50px rgba(0,0,0,0.35);
+  position:relative;
+  overflow:hidden;
+}
+.panel::after{
+  content:"";
+  position:absolute;
+  inset:-120% -120% auto auto;
+  height:300px;
+  width:300px;
+  border-radius:50%;
+  background:radial-gradient(closest-side, rgba(77,180,255,0.18), transparent 70%);
+  transform:translate(0,-50%);
+  pointer-events:none;
+}
+.panel h3{
+  margin:0 0 12px 0;
+  font-size:14px;
+  font-weight:600;
+  letter-spacing:.04em;
+  text-transform:uppercase;
+  color:#cbd5e1;
+}
+.memory{grid-area:memory}
+.cpu{grid-area:cpu}
+.exec{grid-area:exec}
+.alerts{grid-area:alerts}
+.footer{
+  margin-top:18px;
+  font-size:12px;
+  color:var(--muted);
+  text-align:center;
+}
+.row{
+  display:flex;
+  gap:12px;
+}
+.col{
+  flex:1;
+}
+.stack,.heap{
+  display:grid;
+  gap:8px;
+  border:1px dashed rgba(255,255,255,0.10);
+  border-radius:12px;
+  padding:10px;
+  min-height:140px;
+}
+.stack{
+  grid-template-columns:repeat(8, minmax(0,1fr));
+}
+.heap{
+  grid-template-columns:repeat(6, minmax(0,1fr));
+}
+.cell{
+  position:relative;
+  height:28px;
+  border-radius:8px;
+  background:rgba(255,255,255,0.03);
+  box-shadow:0 0 0 1px rgba(255,255,255,0.06) inset;
+  transition:all .25s ease;
+}
+.cell.alloc{
+  background:linear-gradient(180deg, var(--alloc-bg1), var(--alloc-bg2));
+  box-shadow:0 0 0 1px var(--accent) inset, 0 8px 18px rgba(77,180,255,0.20);
+}
+.cell.free{
+  background:rgba(255,77,109,0.10);
+  box-shadow:0 0 0 1px rgba(255,77,109,0.28) inset;
+}
+.cell .ptr{
+  position:absolute;
+  right:-8px;
+  top:-8px;
+  height:18px;
+  width:18px;
+  border-radius:50%;
+  background:var(--accent);
+  box-shadow:0 0 0 2px rgba(0,0,0,0.25), 0 0 14px var(--accent);
+  transform:scale(0);
+  transition:transform .2s ease, box-shadow .2s ease;
+}
+.cell.pointer .ptr{transform:scale(1)}
+@keyframes pulse {
+  0%{box-shadow:0 0 0 2px rgba(0,0,0,0.25), 0 0 6px var(--accent)}
+  50%{box-shadow:0 0 0 2px rgba(0,0,0,0.25), 0 0 16px var(--accent)}
+  100%{box-shadow:0 0 0 2px rgba(0,0,0,0.25), 0 0 6px var(--accent)}
+}
+.cell.pointer .ptr{animation:pulse 1.6s infinite}
+.registers-mini{
+  margin-top:12px;
+  display:grid;
+  grid-template-columns:repeat(4, minmax(0,1fr));
+  gap:8px;
+}
+.reg{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  background:rgba(255,255,255,0.03);
+  border:1px solid rgba(255,255,255,0.06);
+  border-radius:10px;
+  padding:8px 10px;
+  font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size:12px;
+}
+.reg .name{color:#cbd5e1}
+.reg .val{color:#e6e9ef}
+.cpu-grid{
+  display:grid;
+  grid-template-columns:repeat(3, minmax(0,1fr));
+  gap:10px;
+}
+.flags{
+  display:flex;
+  gap:8px;
+  margin-top:8px;
+}
+.flag{
+  background:rgba(255,255,255,0.03);
+  border:1px solid rgba(255,255,255,0.06);
+  padding:6px 8px;
+  border-radius:8px;
+  font-size:12px;
+  font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  color:#cbd5e1;
+}
+.flag.on{
+  color:var(--text);
+  box-shadow:0 0 0 1px rgba(77,180,255,0.35) inset, 0 6px 14px rgba(77,180,255,0.14);
+  background:linear-gradient(180deg, rgba(77,180,255,0.22), rgba(77,180,255,0.08));
+}
+.ip{
+  margin-top:10px;
+  font-size:12px;
+  color:#cbd5e1;
+  font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+.code{
+  background:rgba(10,12,15,0.7);
+  border:1px solid rgba(255,255,255,0.08);
+  border-radius:12px;
+  padding:12px;
+  font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size:12.5px;
+  line-height:1.55;
+  color:#d1e7ff;
+  min-height:180px;
+  overflow:auto;
+}
+.code-line{
+  padding:2px 4px;
+  border-radius:6px;
+  transition:background .2s ease, color .2s ease;
+}
+.code-line.active{
+  background:rgba(77,180,255,0.18);
+  color:#0b1b2b;
+}
+.controls{
+  display:flex;
+  gap:10px;
+  margin-top:10px;
+}
+.controls .grow{flex:1}
+.controls .inline{
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.btn{
+  appearance:none;
+  border:none;
+  padding:10px 12px;
+  border-radius:10px;
+  font-size:13px;
+  color:white;
+  background:linear-gradient(180deg, var(--accent), var(--accent2));
+  box-shadow:0 12px 24px rgba(77,180,255,0.25);
+  cursor:pointer;
+  transition:transform .08s ease, box-shadow .2s ease;
+}
+.btn:active{transform:scale(.98)}
+.btn.secondary{
+  background:rgba(255,255,255,0.06);
+  color:var(--text);
+  box-shadow:none;
+  border:1px solid rgba(255,255,255,0.12);
+}
+.alerts-list{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.alert{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:10px 12px;
+  border-radius:10px;
+  font-size:12.5px;
+  background:rgba(255,255,255,0.04);
+  border:1px solid rgba(255,255,255,0.08);
+  color:#e6e9ef;
+}
+.alert.warn{
+  background:rgba(246,192,33,0.12);
+  border-color:rgba(246,192,33,0.30);
+}
+.alert.error{
+  background:rgba(255,77,109,0.12);
+  border-color:rgba(255,77,109,0.30);
+}
+.alert.ok{
+  background:rgba(35,209,139,0.12);
+  border-color:rgba(35,209,139,0.30);
+}
+.badge{
+  padding:4px 8px;
+  border-radius:8px;
+  font-size:11px;
+  background:rgba(255,255,255,0.08);
+  color:#cbd5e1;
+  border:1px solid rgba(255,255,255,0.12);
+}
+.log{
+  margin-top:12px;
+  background:rgba(255,255,255,0.03);
+  border:1px solid rgba(255,255,255,0.06);
+  border-radius:10px;
+  padding:8px;
+  max-height:140px;
+  overflow:auto;
+  font-size:12px;
+  color:#cbd5e1;
+  font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+.log .entry{padding:2px 4px}
+.mini-segmented{
+  display:flex;
+  gap:6px;
+  margin-bottom:10px;
+}
+.mini-segmented button{
+  appearance:none;
+  border:1px solid rgba(255,255,255,0.12);
+  background:rgba(255,255,255,0.04);
+  color:#cbd5e1;
+  font-size:11px;
+  padding:6px 8px;
+  border-radius:8px;
+  cursor:pointer;
+}
+.mini-segmented button.active{
+  border-color:rgba(77,180,255,0.35);
+  color:var(--text);
+}
+.borrow{
+  margin-top:12px;
+  display:grid;
+  grid-template-columns:repeat(3, minmax(0,1fr));
+  gap:8px;
+}
+.borrow .box{
+  background:rgba(255,255,255,0.03);
+  border:1px solid rgba(255,255,255,0.06);
+  border-radius:10px;
+  padding:8px;
+  font-size:12px;
+  color:#cbd5e1;
+}
+.borrow .box.active{
+  background:linear-gradient(180deg, rgba(214,126,45,0.20), rgba(214,126,45,0.08));
+  box-shadow:0 0 0 1px rgba(214,126,45,0.40) inset;
+}
+.legend{
+  display:flex;
+  gap:8px;
+  margin:8px 0 4px;
+  font-size:12px;
+  color:#cbd5e1;
+}
+.legend .swatch{
+  width:12px;
+  height:12px;
+  border-radius:3px;
+  margin-right:6px;
+  display:inline-block;
+}
+@media (max-width:1100px){
+  .grid{
+    grid-template-columns:1fr;
+    grid-template-areas:
+      "memory"
+      "cpu"
+      "exec"
+      "alerts";
+  }
+}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div>
+        <div class="title">Systems Language Showcase</div>
+        <div class="subtitle">C • C++ • Rust • Zig • Assembly • D • V</div>
+      </div>
+      <div class="segmented" id="languageSelector"></div>
+    </div>
+    <div class="grid">
+      <div class="panel memory">
+        <h3 id="memoryTitle">Memory Simulation</h3>
+        <div class="legend"><span class="swatch" style="background:rgba(77,180,255,0.6)"></span>Allocated<span class="swatch" style="background:rgba(255,77,109,0.6)"></span>Freed<span class="swatch" style="background:rgba(255,255,255,0.18)"></span>Idle</div>
+        <div class="row">
+          <div class="col">
+            <div class="badge" style="margin-bottom:8px">Stack</div>
+            <div class="stack" id="stack"></div>
+          </div>
+          <div class="col">
+            <div class="badge" style="margin-bottom:8px">Heap</div>
+            <div class="heap" id="heap"></div>
+          </div>
+        </div>
+        <div class="registers-mini" id="registersMini"></div>
+        <div class="borrow" id="borrowPanel" style="display:none">
+          <div class="box" id="ownerBox">Owner: <span id="ownerCount">1</span></div>
+          <div class="box" id="immutBox">Immutable borrows: <span id="immutCount">0</span></div>
+          <div class="box" id="mutBox">Mutable borrows: <span id="mutCount">0</span></div>
+        </div>
+      </div>
+      <div class="panel cpu">
+        <h3>CPU Registers</h3>
+        <div class="cpu-grid" id="cpuGrid"></div>
+        <div class="flags">
+          <div class="flag" id="zf">ZF</div>
+          <div class="flag" id="cf">CF</div>
+          <div class="flag" id="of">OF</div>
+        </div>
+        <div class="ip" id="ip">IP: 0</div>
+      </div>
+      <div class="panel exec">
+        <h3 id="execTitle">Instruction Execution</h3>
+        <div class="code" id="code"></div>
+        <div class="controls">
+          <button class="btn" id="stepBtn">Step Instruction</button>
+          <button class="btn secondary" id="resetBtn">Reset</button>
+          <button class="btn secondary" id="playBtn">Auto‑Run</button>
+          <div class="inline">
+            <span class="badge">Speed</span>
+            <input type="range" id="speed" min="200" max="1200" step="100" value="700">
+          </div>
+        </div>
+        <div class="log" id="log"></div>
+      </div>
+      <div class="panel alerts">
+        <h3 id="alertsTitle">Safety & Error Panel</h3>
+        <div class="mini-segmented" id="alertsFilter"></div>
+        <div class="alerts-list" id="alerts"></div>
+      </div>
+    </div>
+    <div class="footer">Systems‑Level Simulation — Educational Only</div>
+  </div>
+<script>
+var languages=[
+  {id:"c",name:"C",accent:"#4db4ff",accent2:"#1f6feb",labels:{memory:"C Pointer View",exec:"C Instruction Execution",alerts:"C Safety & Errors"},snippet:[
+    "int *p = malloc(4);",
+    "*p = 0x10;",
+    "int x = *p;",
+    "free(p);",
+    "p = NULL;",
+    "if(p) *p = 1;",
+    "return x;",
+    ""
+  ],registers:["EAX","EBX","ECX","EDX","ESP","EBP","EIP"],flags:["ZF","CF","OF"],safety:["Null pointer dereference","Buffer overflow","Use-after-free"]},
+  {id:"cpp",name:"C++",accent:"#3eb2f0",accent2:"#1a86d9",labels:{memory:"C++ Pointer/RAII View",exec:"C++ Instruction Execution",alerts:"C++ Safety & Errors"},snippet:[
+    "auto p = new int(16);",
+    "*p += 1;",
+    "int v = *p;",
+    "delete p;",
+    "p = nullptr;",
+    "if(p) *p = 2;",
+    "return v;",
+    ""
+  ],registers:["EAX","EBX","ECX","EDX","ESP","EBP","EIP"],flags:["ZF","CF","OF"],safety:["Null pointer dereference","Buffer overflow","Use-after-free"]},
+  {id:"rust",name:"Rust",accent:"#d67e2d",accent2:"#a85f21",labels:{memory:"Rust Borrow Checker",exec:"Rust Instruction Execution",alerts:"Rust Safety & Errors"},snippet:[
+    "let mut x = 16;",
+    "let r = &x;",
+    "let m = &mut x;",
+    "*m += 1;",
+    "drop(m);",
+    "x = *r;",
+    "x += 2;",
+    ""
+  ],registers:["RAX","RBX","RCX","RDX","RSP","RBP","RIP"],flags:["ZF","CF","OF"],safety:["Borrow violation","Use-after-free (simulated)"]},
+  {id:"zig",name:"Zig",accent:"#f3d23b",accent2:"#caa52a",labels:{memory:"Zig Pointer/Safety View",exec:"Zig Instruction Execution",alerts:"Zig Safety & Errors"},snippet:[
+    "var x: i32 = 16;",
+    "var p: *i32 = &x;",
+    "p.* += 1;",
+    "p = undefined;",
+    "if(p) p.* = 2;",
+    "x += 2;",
+    "return x;",
+    ""
+  ],registers:["RAX","RBX","RCX","RDX","RSP","RBP","RIP"],flags:["ZF","CF","OF"],safety:["Null pointer dereference","Bounds safety"]},
+  {id:"asm",name:"Assembly",accent:"#b04cff",accent2:"#7e38c2",labels:{memory:"Assembly Register/Pointer View",exec:"Assembly Step",alerts:"Assembly Flags & Errors"},snippet:[
+    "MOV RAX, 0x10",
+    "PUSH RAX",
+    "MOV RBX, [RSP]",
+    "ADD RBX, 1",
+    "POP RAX",
+    "TEST RBX, RBX",
+    "JZ .done",
+    ".done:"
+  ],registers:["RAX","RBX","RCX","RDX","RSP","RBP","RIP"],flags:["ZF","CF","OF"],safety:["Illegal instruction (simulated)","Overflow"]},
+  {id:"d",name:"D",accent:"#a83232",accent2:"#7f2626",labels:{memory:"D Memory/Slices View",exec:"D Instruction Execution",alerts:"D Safety & Errors"},snippet:[
+    "int x = 16;",
+    "auto p = &x;",
+    "*p += 1;",
+    "p = null;",
+    "if(p) *p = 2;",
+    "x += 2;",
+    "return x;",
+    ""
+  ],registers:["EAX","EBX","ECX","EDX","ESP","EBP","EIP"],flags:["ZF","CF","OF"],safety:["Null pointer dereference","Bounds safety"]},
+  {id:"v",name:"V",accent:"#2db8a6",accent2:"#1f8f84",labels:{memory:"V Pointer/Array View",exec:"V Instruction Execution",alerts:"V Safety & Errors"},snippet:[
+    "mut x := 16",
+    "p := &x",
+    "*p++",
+    "p = unsafe { nil }",
+    "if p != 0 { *p = 2 }",
+    "x += 2",
+    "return x",
+    ""
+  ],registers:["EAX","EBX","ECX","EDX","ESP","EBP","EIP"],flags:["ZF","CF","OF"],safety:["Null pointer dereference","Bounds safety"]}
+]
+var state={
+  lang:languages[0],
+  ip:0,
+  flags:{ZF:0,CF:0,OF:0},
+  regs:{EAX:"0x0",EBX:"0x0",ECX:"0x0",EDX:"0x0",ESP:"0x1000",EBP:"0x1800",EIP:"0x0",RAX:"0x0",RBX:"0x0",RCX:"0x0",RDX:"0x0",RSP:"0x2000",RBP:"0x2800",RIP:"0x0"},
+  stack:Array.from({length:32},()=>({status:"idle"})),
+  heap:Array.from({length:24},()=>({status:"idle"})),
+  pointer:{zone:"stack",index:0,active:false},
+  borrow:{owner:1,immut:0,mut:0},
+  autoRun:{timer:null,running:false,speed:700},
+  alertFilter:"all"
+}
+var programSteps=[
+  {act:function(){setReg("AX","0x10");setFlag("ZF",0);},ptr:{zone:"stack",index:3},stackPush:3},
+  {act:function(){heapAlloc(2);},ptr:{zone:"heap",index:2}},
+  {act:function(){writeViaPtr();setFlag("CF",0);},ptr:{zone:"heap",index:2}},
+  {act:function(){heapFree(2);raiseAlert("Use-after-free","error");},ptr:{zone:"heap",index:2}},
+  {act:function(){stackPop(3);},ptr:{zone:"stack",index:3}},
+  {act:function(){testZero();},ptr:{zone:"stack",index:0}},
+  {act:function(){},ptr:{zone:"stack",index:0}}
+]
+function $(id){return document.getElementById(id)}
+function setAccent(color1,color2){
+  document.documentElement.style.setProperty("--accent",color1)
+  document.documentElement.style.setProperty("--accent2",color2)
+  var rgba1=hexToRgba(color1,0.22)
+  var rgba2=hexToRgba(color1,0.08)
+  document.documentElement.style.setProperty("--alloc-bg1",rgba1)
+  document.documentElement.style.setProperty("--alloc-bg2",rgba2)
+}
+function hexToRgba(hex,a){
+  var h=hex.replace("#","")
+  var r=parseInt(h.substring(0,2),16)
+  var g=parseInt(h.substring(2,4),16)
+  var b=parseInt(h.substring(4,6),16)
+  return "rgba("+r+","+g+","+b+","+a+")"
+}
+function renderSelector(){
+  var sel=$("languageSelector")
+  sel.innerHTML=""
+  languages.forEach(function(l){
+    var b=document.createElement("button")
+    b.textContent=l.name
+    if(l.id===state.lang.id)b.classList.add("active")
+    b.onclick=function(){switchLanguage(l)}
+    sel.appendChild(b)
+  })
+}
+function switchLanguage(lang){
+  state.lang=lang
+  setAccent(lang.accent,lang.accent2)
+  state.ip=0
+  state.flags={ZF:0,CF:0,OF:0}
+  state.stack=Array.from({length:32},()=>({status:"idle"}))
+  state.heap=Array.from({length:24},()=>({status:"idle"}))
+  state.pointer={zone:"stack",index:0,active:false}
+  state.borrow={owner:1,immut:0,mut:0}
+  $("memoryTitle").textContent=lang.labels.memory
+  $("execTitle").textContent=lang.labels.exec
+  $("alertsTitle").textContent=lang.labels.alerts
+  $("alerts").innerHTML=""
+  $("log").innerHTML=""
+  renderSelector()
+  renderCode()
+  renderIP()
+  renderFlags()
+  renderRegs()
+  renderMemory()
+  renderBorrow()
+  renderAlertsFilter()
+}
+function renderMemory(){
+  var s=$("stack");var h=$("heap")
+  s.innerHTML="";h.innerHTML=""
+  state.stack.forEach(function(cell,i){
+    var c=document.createElement("div");c.className="cell"+(cell.status==="alloc"?" alloc":cell.status==="free"?" free":"")
+    c.title="stack["+i+"]: "+(cell.status||"idle")
+    c.onclick=function(){movePointer("stack",i)}
+    if(state.pointer.active&&state.pointer.zone==="stack"&&state.pointer.index===i){c.classList.add("pointer");var p=document.createElement("div");p.className="ptr";c.appendChild(p)}
+    s.appendChild(c)
+  })
+  state.heap.forEach(function(cell,i){
+    var c=document.createElement("div");c.className="cell"+(cell.status==="alloc"?" alloc":cell.status==="free"?" free":"")
+    c.title="heap["+i+"]: "+(cell.status||"idle")
+    c.onclick=function(){movePointer("heap",i)}
+    if(state.pointer.active&&state.pointer.zone==="heap"&&state.pointer.index===i){c.classList.add("pointer");var p=document.createElement("div");p.className="ptr";c.appendChild(p)}
+    h.appendChild(c)
+  })
+  renderMiniRegs()
+}
+function renderMiniRegs(){
+  var box=$("registersMini");box.innerHTML=""
+  var keys=state.lang.registers.slice(0,8)
+  keys.forEach(function(k){
+    var r=document.createElement("div");r.className="reg"
+    var n=document.createElement("div");n.className="name";n.textContent=k
+    var v=document.createElement("div");v.className="val";v.textContent=state.regs[k]||"0x0"
+    r.appendChild(n);r.appendChild(v);box.appendChild(r)
+  })
+}
+function renderRegs(){
+  var grid=$("cpuGrid");grid.innerHTML=""
+  state.lang.registers.forEach(function(k){
+    var r=document.createElement("div");r.className="reg"
+    var n=document.createElement("div");n.className="name";n.textContent=k
+    var v=document.createElement("div");v.className="val";v.textContent=state.regs[k]||"0x0"
+    r.appendChild(n);r.appendChild(v);grid.appendChild(r)
+  })
+}
+function renderFlags(){
+  ["zf","cf","of"].forEach(function(id){
+    var key=id.toUpperCase()
+    var el=$(id)
+    el.classList.remove("on")
+    if(state.flags[key])el.classList.add("on")
+  })
+}
+function renderIP(){
+  $("ip").textContent="IP: "+state.ip
+}
+function renderCode(){
+  var box=$("code");box.innerHTML=""
+  state.lang.snippet.forEach(function(line,i){
+    var div=document.createElement("div");div.className="code-line"+(i===state.ip?" active":"");div.textContent=line
+    box.appendChild(div)
+  })
+  var active=box.querySelector(".code-line.active")
+  if(active&&active.scrollIntoView){active.scrollIntoView({block:"center"})}
+}
+function setFlag(k,v){state.flags[k]=v;renderFlags()}
+function setReg(ax,v){
+  if(state.lang.registers.includes("RAX"))state.regs["RAX"]=v
+  else state.regs["EAX"]=v
+  renderRegs();renderMiniRegs()
+}
+function movePointer(zone,index){
+  state.pointer={zone:zone,index:index,active:true}
+  renderMemory()
+}
+function stackPush(idx){
+  if(idx<state.stack.length){state.stack[idx].status="alloc"}
+  renderMemory()
+}
+function stackPop(idx){
+  if(idx<state.stack.length){state.stack[idx].status="free"}
+  renderMemory()
+}
+function heapAlloc(idx){
+  if(idx<state.heap.length){state.heap[idx].status="alloc"}
+  renderMemory()
+}
+function heapFree(idx){
+  if(idx<state.heap.length){state.heap[idx].status="free"}
+  renderMemory()
+}
+function writeViaPtr(){
+  var k=state.lang.registers.includes("RAX")?"RAX":"EAX"
+  state.regs[k]="0x11"
+  renderRegs();renderMiniRegs()
+}
+function testZero(){
+  var k=state.lang.registers.includes("RAX")?"RAX":"EAX"
+  var v=state.regs[k]
+  if(v==="0x0")setFlag("ZF",1);else setFlag("ZF",0)
+}
+function raiseAlert(msg,type){
+  var row=document.createElement("div");row.className="alert "+(type||"warn")
+  row.dataset.type=type||"warn"
+  var label=document.createElement("div");label.textContent=msg
+  var badge=document.createElement("div");badge.className="badge";badge.textContent=type==="error"?"Error":type==="ok"?"Info":"Warning"
+  row.appendChild(label);row.appendChild(badge)
+  $("alerts").appendChild(row)
+  applyAlertFilter()
+}
+function renderBorrow(){
+  var show=state.lang.id==="rust"
+  $("borrowPanel").style.display=show?"grid":"none"
+  $("ownerCount").textContent=state.borrow.owner
+  $("immutCount").textContent=state.borrow.immut
+  $("mutCount").textContent=state.borrow.mut;
+  ["ownerBox","immutBox","mutBox"].forEach(function(id){$(id).classList.remove("active")})
+  if(show){
+    $("ownerBox").classList.add("active")
+    if(state.borrow.immut>0)$("immutBox").classList.add("active")
+    if(state.borrow.mut>0)$("mutBox").classList.add("active")
+  }
+}
+function stepRustBorrow(){
+  if(state.ip===1){state.borrow.immut+=1}
+  if(state.ip===2){if(state.borrow.immut>0){raiseAlert("Borrow violation","error")}state.borrow.mut+=1}
+  if(state.ip===4){state.borrow.mut=0}
+  renderBorrow()
+}
+function step(){
+  if(state.ip>=state.lang.snippet.length-1)return
+  var step=programSteps[Math.min(state.ip,programSteps.length-1)]
+  if(step.act)step.act()
+  if(step.ptr)movePointer(step.ptr.zone,step.ptr.index)
+  if(state.lang.id==="rust")stepRustBorrow()
+  if(step.desc)log(step.desc)
+  state.ip+=1
+  if(state.ip===3){if(state.lang.id!=="rust")raiseAlert("Use-after-free","error")}
+  if(state.lang.id==="asm"&&state.ip===6){setFlag("ZF",0)}
+  renderIP()
+  renderCode()
+  if(state.autoRun.running&&state.ip>=state.lang.snippet.length-1){togglePlay(false)}
+}
+function reset(){
+  switchLanguage(state.lang)
+}
+function log(msg){
+  var e=document.createElement("div");e.className="entry";e.textContent=msg
+  $("log").appendChild(e)
+  $("log").scrollTop=$("log").scrollHeight
+}
+function renderAlertsFilter(){
+  var box=$("alertsFilter");box.innerHTML=""
+  ;["all","warn","error","ok"].forEach(function(k){
+    var b=document.createElement("button");b.textContent=k.toUpperCase()
+    if(state.alertFilter===k)b.classList.add("active")
+    b.onclick=function(){state.alertFilter=k;applyAlertFilter();renderAlertsFilter()}
+    box.appendChild(b)
+  })
+}
+function applyAlertFilter(){
+  var list=$("alerts").children
+  Array.prototype.forEach.call(list,function(row){
+    var t=row.dataset.type||"warn"
+    row.style.display=(state.alertFilter==="all"||state.alertFilter===t)?"flex":"none"
+  })
+}
+function togglePlay(force){
+  var target=(typeof force==="boolean")?force:!state.autoRun.running
+  state.autoRun.running=target
+  $("playBtn").textContent=target?"Pause":"Auto‑Run"
+  if(target){
+    if(state.autoRun.timer)clearInterval(state.autoRun.timer)
+    state.autoRun.timer=setInterval(function(){
+      step()
+    },state.autoRun.speed)
+  }else{
+    if(state.autoRun.timer){clearInterval(state.autoRun.timer);state.autoRun.timer=null}
+  }
+}
+function init(){
+  setAccent(state.lang.accent,state.lang.accent2)
+  renderSelector()
+  renderCode()
+  renderIP()
+  renderFlags()
+  renderRegs()
+  renderMemory()
+  renderBorrow()
+  $("stepBtn").onclick=step
+  $("resetBtn").onclick=reset
+  $("playBtn").onclick=function(){togglePlay()}
+  $("speed").oninput=function(e){state.autoRun.speed=parseInt(e.target.value,10);if(state.autoRun.running){togglePlay(true)}}
+  renderAlertsFilter()
+}
+init()
+</script>
+</body>
+</html>

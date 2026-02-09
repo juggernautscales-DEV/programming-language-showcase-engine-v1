@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Programming Language Showcase Engine</title>
+<style>
+:root{
+  --bg:#0a0f14;
+  --bg2:#0c1218;
+  --panel:rgba(20,24,31,0.55);
+  --border:rgba(255,255,255,0.08);
+  --text:#e6e9ef;
+  --muted:#9aa7b6;
+  --accent:#4db4ff;
+  --accent2:#1f6feb;
+  --ok:#23d18b;
+  --warn:#f6c021;
+  --err:#ff4d6d;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  color:var(--text);
+  background:
+    radial-gradient(1000px 500px at 15% 0%, rgba(77,180,255,0.10), transparent 60%),
+    radial-gradient(900px 450px at 85% 100%, rgba(35,209,139,0.08), transparent 60%),
+    linear-gradient(180deg, var(--bg), var(--bg2));
+  font-family:Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+}
+.wrap{max-width:1280px;margin:0 auto;padding:28px 22px}
+.header{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:16px}
+.title{font-size:28px;font-weight:600;letter-spacing:.02em}
+.subtitle{font-size:12px;color:var(--muted);margin-top:6px}
+.segmented{
+  display:flex;gap:8px;flex-wrap:wrap;
+  background:rgba(255,255,255,0.04);
+  border:1px solid var(--border);
+  border-radius:12px;padding:6px;
+  backdrop-filter:saturate(120%) blur(6px);
+}
+.segmented button{
+  appearance:none;border:1px solid rgba(255,255,255,0.10);
+  background:rgba(255,255,255,0.03);
+  color:var(--text);font-size:12.5px;border-radius:10px;
+  padding:8px 10px;cursor:pointer;transition:all .15s ease
+}
+.segmented button.active{
+  border-color:rgba(77,180,255,0.35);
+  background:linear-gradient(180deg, rgba(77,180,255,0.18), rgba(77,180,255,0.06));
+  box-shadow:0 8px 18px rgba(77,180,255,0.18)
+}
+.panel{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:16px;
+  padding:14px;
+  backdrop-filter:saturate(120%) blur(10px);
+  box-shadow:0 20px 50px rgba(0,0,0,0.35);
+  position:relative;overflow:hidden
+}
+.panel h3{margin:0 0 12px;font-size:14px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#cbd5e1}
+.main{min-height:540px}
+.footer{margin-top:14px;text-align:center;color:var(--muted);font-size:12px}
+.row{display:flex;gap:12px}
+.col{flex:1}
+.btn{
+  appearance:none;border:none;padding:9px 12px;border-radius:10px;font-size:12.5px;color:white;
+  background:linear-gradient(180deg, var(--accent), var(--accent2));box-shadow:0 12px 24px rgba(77,180,255,0.25);
+  cursor:pointer;transition:transform .08s ease, box-shadow .2s ease
+}
+.btn.secondary{background:rgba(255,255,255,0.06);color:var(--text);box-shadow:none;border:1px solid rgba(255,255,255,0.12)}
+.badge{padding:4px 8px;border-radius:8px;font-size:11px;background:rgba(255,255,255,0.08);color:#cbd5e1;border:1px solid rgba(255,255,255,0.12)}
+.input, .textarea{
+  width:100%;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);
+  background:rgba(255,255,255,0.04);color:var(--text);font-size:12.5px
+}
+.textarea{min-height:120px;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New"}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:8px;color:#e6e9ef;font-size:12.5px}
+.grid{display:grid;gap:10px}
+.mini{font-size:12px;color:#cbd5e1}
+.label{color:#cbd5e1;font-size:12px;margin-bottom:6px}
+.split{display:grid;grid-template-columns:1.1fr .9fr;gap:12px}
+.flex{display:flex;gap:8px;align-items:center}
+.log{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:8px;max-height:140px;overflow:auto;font-size:12px;font-family:ui-monospace, SFMono-Regular, Menlo}
+.code{background:rgba(10,12,15,0.7);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:10px;font-family:ui-monospace, SFMono-Regular, Menlo;min-height:160px;color:#d1e7ff}
+.code.hl{white-space:pre-wrap}
+.hl .kw{color:#7ec7ff}
+.hl .type{color:#c792ea}
+.hl .fn{color:#80cbc4}
+.hl .num{color:#89ddff}
+.hl .str{color:#ecc48d}
+.hl .sym{color:#a6accd}
+.hl .com{color:#8b949e}
+.subpanel{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:12px;padding:10px}
+.table{width:100%;border-collapse:collapse}
+.table th,.table td{border:1px solid rgba(255,255,255,0.08);padding:6px 8px;text-align:left;font-size:12px}
+.iframe{width:100%;height:220px;border:none;border-radius:12px;background:#0e131a}
+.scene{height:220px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:12px;position:relative;overflow:hidden}
+.node{position:absolute;width:40px;height:40px;border-radius:8px;background:linear-gradient(180deg, rgba(77,180,255,0.22), rgba(77,180,255,0.08));left:20px;top:20px}
+.device{height:260px;border:1px solid rgba(255,255,255,0.12);border-radius:28px;background:rgba(255,255,255,0.03);padding:14px;position:relative}
+.screen{height:100%;border-radius:20px;background:#0b0f14;display:flex;align-items:center;justify-content:center;color:#cbd5e1;font-size:14px}
+.gpio{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
+.pin{padding:6px;text-align:center;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);cursor:pointer}
+.pin.on{background:linear-gradient(180deg, rgba(35,209,139,0.22), rgba(35,209,139,0.08));box-shadow:0 0 0 1px rgba(35,209,139,0.4) inset}
+.process{padding:6px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);display:inline-block;margin:4px}
+.progress{height:8px;background:rgba(255,255,255,0.06);border-radius:6px;overflow:hidden}
+.progress .bar{height:100%;background:linear-gradient(90deg, var(--accent), var(--accent2));width:0%}
+@media (max-width:1100px){.split{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div>
+        <div class="title">Programming Language Showcase Engine</div>
+        <div class="subtitle">Unified, modular, glassy UI — no external libraries</div>
+      </div>
+      <div class="segmented" id="categorySelector"></div>
+    </div>
+    <div class="panel main">
+      <div id="mainPanel"></div>
+    </div>
+    <div class="footer">Unified Showcase — Educational Only</div>
+  </div>
+<script>
+(function(){
+  var engine={
+    current:null,
+    modules:{},
+    mount:function(id){
+      try{
+        if(engine.current&&engine.modules[engine.current]&&engine.modules[engine.current].destroy){engine.modules[engine.current].destroy()}
+        engine.current=id
+        setAccent(categories[id].accent, categories[id].accent2)
+        var el=document.getElementById("mainPanel");el.innerHTML=""
+        engine.modules[id].render(el)
+        renderExamplePanel(id, el)
+      }catch(e){console.error(e)}
+    }
+  }
+  var categories={
+    systems:{name:"Systems Languages",accent:"#4db4ff",accent2:"#1f6feb"},
+    general:{name:"General‑Purpose",accent:"#9b59b6",accent2:"#7d3c98"},
+    web:{name:"Web",accent:"#f39c12",accent2:"#d68910"},
+    mobile:{name:"Mobile",accent:"#2ecc71",accent2:"#27ae60"},
+    functional:{name:"Functional",accent:"#16a085",accent2:"#0e6655"},
+    data:{name:"Data & AI",accent:"#e74c3c",accent2:"#c0392b"},
+    scripting:{name:"Scripting",accent:"#3498db",accent2:"#2e86c1"},
+    database:{name:"Database",accent:"#1abc9c",accent2:"#16a085"},
+    gamedev:{name:"Game Dev",accent:"#e67e22",accent2:"#ca6f1e"},
+    embedded:{name:"Embedded/IoT",accent:"#95a5a6",accent2:"#7f8c8d"},
+    blockchain:{name:"Blockchain",accent:"#8e44ad",accent2:"#6c3483"},
+    legacy:{name:"Legacy",accent:"#2c3e50",accent2:"#1f2c38"},
+    academic:{name:"Academic",accent:"#27ae60",accent2:"#1e8449"}
+  }
+  function setAccent(a,b){
+    document.documentElement.style.setProperty("--accent",a)
+    document.documentElement.style.setProperty("--accent2",b)
+  }
+  function escapeHTML(s){return s.replace(/[&<>]/g,function(ch){return ({'&':'&amp;','<':'&lt;','>':'&gt;'})[ch]})}
+  function highlightPlain(text){
+    var kws="int|let|var|const|struct|class|function|fn|def|return|if|else|for|while|map|contract|type|query|SELECT|FROM|WHERE|UPDATE|INSERT|DELETE|void|public|private|static|import|export|switch|case|break"
+    var types="i32|u32|String|ID|bool|float|double|Node|User|View"
+    var lines=text.split(/\r?\n/)
+    var out=[]
+    for(var i=0;i<lines.length;i++){
+      var line=lines[i]
+      var mComment=line.match(/^\s*(\/\/.*|#.*|--.*)$/)
+      if(mComment){out.push('<span class="com">'+escapeHTML(line)+'</span>');continue}
+      var tokens=line.split(/(\s+)/)
+      var buf=[]
+      for(var t=0;t<tokens.length;t++){
+        var tok=tokens[t]
+        if(/^\s+$/.test(tok)){buf.push(tok);continue}
+        if(/^"[^"]*"|'[^']*'$/.test(tok)){buf.push('<span class="str">'+escapeHTML(tok)+'</span>');continue}
+        if(/^\d+(\.\d+)?$/.test(tok)||/^0x[0-9a-fA-F]+$/.test(tok)){buf.push('<span class="num">'+escapeHTML(tok)+'</span>');continue}
+        if(new RegExp("^("+kws+")$").test(tok)){buf.push('<span class="kw">'+escapeHTML(tok)+'</span>');continue}
+        if(new RegExp("^("+types+")$").test(tok)){buf.push('<span class="type">'+escapeHTML(tok)+'</span>');continue}
+        if(/^[A-Za-z_]\w*\(/.test(tok)){buf.push('<span class="fn">'+escapeHTML(tok)+'</span>');continue}
+        if(/^[{}()[\];.,:+\-/*=<>!]+$/.test(tok)){buf.push('<span class="sym">'+escapeHTML(tok)+'</span>');continue}
+        buf.push(escapeHTML(tok))
+      }
+      out.push(buf.join(""))
+    }
+    return out.join("\n")
+  }
+  var examplePools={
+    systems:[
+      "/* systems: pointers, memory, registers */\nstruct Node { int value; struct Node* next; };\nint main(){\n  int x = 16;\n  int* p = &x; // stack pointer\n  // RAX <- 0x10 (mock)\n  return *p;\n}",
+      "/* systems: struct and heap mock */\ntypedef struct { int id; char* name; } Item;\nint main(){\n  Item it = {1, NULL};\n  // EAX holds id\n  return it.id;\n}",
+      "/* systems: pointer arithmetic */\nint arr[4] = {1,2,3,4};\nint *ptr = arr; // points to first element\n// RBX <- ptr (mock)\nint v = *(ptr+2);"
+    ],
+    general:[
+      "// general-purpose: class + loop\nclass Util { public static int sum(int[] a){ int s=0; for(int v: a){ s+=v; } return s; }}\nSystem.out.println(Util.sum(new int[]{1,2,3}));",
+      "# general-purpose: functions\nfunction greet(name){ return \"Hello, \"+name }\nconsole.log(greet(\"world\"))",
+      "def fib(n):\n  a,b=0,1\n  for _ in range(n):\n    a,b=b,a+b\n  return a\nprint(fib(8))"
+    ],
+    web:[
+      "<!-- web: component -->\n<div id=\"card\">Showcase</div>\n<style>#card{color:cyan;padding:8px;border:1px solid #0ff}</style>",
+      "<!-- web: DOM logic -->\n<script>\n  document.title = 'Showcase';\n<\/script>",
+      "<!-- web: layout snippet -->\n<header>Title</header>\n<main><button>Click</button></main>\n<footer>Footer</footer>"
+    ],
+    mobile:[
+      "// SwiftUI view\nimport SwiftUI\nstruct ContentView: View {\n  var body: some View { Text(\"Hello Mobile\") }\n}",
+      "// Kotlin Activity mock\nclass MainActivity {\n  fun onCreate(){ println(\"UI Ready\") }\n}",
+      "// Dart widget\nclass Home extends StatelessWidget {\n  Widget build(ctx){ return Text('Hello'); }\n}"
+    ],
+    functional:[
+      "-- functional: pipeline\nmap (*2) [1,2,3]",
+      "-- recursion\nfact n = if n<=1 then 1 else n * fact (n-1)",
+      "-- pure function\nsum xs = foldl (+) 0 xs"
+    ],
+    data:[
+      "# transform\nx = [1,2,3]\nprint([v/3.0 for v in x])",
+      "# chart bars (mock)\nbars = [2,5,3,6]\nprint(\"bars:\", bars)",
+      "# model output (mock)\nprint(\"pred=\", 0.418)"
+    ],
+    scripting:[
+      "# shell automation\necho \"Deploy\"\nfor f in *.log; do echo $f; done",
+      "# powershell mock\nWrite-Output \"Build\"\nGet-ChildItem",
+      "# ruby script\nputs \"run\""
+    ],
+    database:[
+      "-- SQL\nSELECT id,name FROM users WHERE active=1;",
+      "-- GraphQL\ntype User { id: ID, name: String }",
+      "-- Cypher\nMATCH (u:User)-[:FRIEND]->(v:User) RETURN u,v"
+    ],
+    gamedev:[
+      "// entity script\nclass Player { var x=0; function Update(){ x+=1 } }",
+      "// scene logic\nfunction Spawn(){ /* mock */ }",
+      "// update loop\nfor(var i=0;i<10;i++){ /* tick */ }"
+    ],
+    embedded:[
+      "// gpio\nint GPIO=0; void toggle(){ GPIO^=1; }",
+      "// sensor\nfloat temp(){ return 21.5; }",
+      "// firmware loop\nvoid loop(){ toggle(); }"
+    ],
+    blockchain:[
+      "// contract skeleton\ncontract Vault { mapping(address=>uint) bal; }",
+      "// function\nfunction deposit(){ /* mock */ }",
+      "// state\naddress owner; uint supply;"
+    ],
+    legacy:[
+      "IDENTIFICATION DIVISION.\nPROGRAM-ID. BATCH.\nPROCEDURE DIVISION.\nDISPLAY \"RUN\".",
+      "C     FORTRAN STYLE\n      PRINT *, 'HELLO'\n      END",
+      "DATA DIVISION.\nWORKING-STORAGE SECTION.\n01 COUNT PIC 9(02)."
+    ],
+    academic:[
+      "% facts\nparent(alice,bob).",
+      "% query\n?- parent(alice,X).",
+      "% result\nX = bob."
+    ]
+  }
+  function renderExamplePanel(id, root){
+    var panel=document.createElement("div");panel.className="subpanel";root.appendChild(panel)
+    var title=document.createElement("div");title.className="mini";title.textContent="Example Code";panel.appendChild(title)
+    var controls=document.createElement("div");controls.className="flex";panel.appendChild(controls)
+    var reset=button("Reset Example","secondary");controls.appendChild(reset)
+    var randomBtn=button("Generate Random Example","secondary");controls.appendChild(randomBtn)
+    var code=document.createElement("div");code.className="code hl";panel.appendChild(code)
+    function pool(){return examplePools[id]||["// No example"]}
+    function defaultSnippet(){return pool()[0]}
+    function loadSnippet(text){code.innerHTML=highlightPlain(text)}
+    reset.onclick=function(){loadSnippet(defaultSnippet())}
+    randomBtn.onclick=function(){var p=pool();var idx=Math.floor(Math.random()*p.length);loadSnippet(p[idx])}
+    loadSnippet(defaultSnippet())
+  }
+  function renderSelector(){
+    var box=document.getElementById("categorySelector");box.innerHTML=""
+    Object.keys(categories).forEach(function(id,idx){
+      var b=document.createElement("button");b.textContent=categories[id].name
+      if(id===engine.current)b.classList.add("active")
+      b.onclick=function(){
+        document.querySelectorAll("#categorySelector button").forEach(function(x){x.classList.remove("active")})
+        b.classList.add("active");engine.mount(id)
+      }
+      box.appendChild(b)
+    })
+  }
+  function line(text){var div=document.createElement("div");div.textContent=text;return div}
+  function log(el,msg){var d=document.createElement("div");d.textContent=msg;el.appendChild(d);el.scrollTop=el.scrollHeight}
+  function button(label,cls){var b=document.createElement("button");b.className="btn "+(cls||"");b.textContent=label;return b}
+  function sub(title){var s=document.createElement("div");s.className="subpanel";var h=document.createElement("div");h.className="mini";h.textContent=title;s.appendChild(h);return s}
+  // 1. Systems Languages
+  engine.modules.systems=(function(){
+    var timer=null
+    return {
+      render:function(root){
+        var grid=document.createElement("div");grid.className="split";root.appendChild(grid)
+        var left=document.createElement("div");var right=document.createElement("div");grid.appendChild(left);grid.appendChild(right)
+        var mem=sub("Stack / Heap");left.appendChild(mem)
+        var row=document.createElement("div");row.className="row";mem.appendChild(row)
+        var stackBox=document.createElement("div");stackBox.className="col";row.appendChild(stackBox)
+        stackBox.appendChild(line("Stack"))
+        var stack=document.createElement("div");stack.style.display="grid";stack.style.gridTemplateColumns="repeat(8,1fr)";stack.style.gap="6px";stack.style.marginTop="6px";stackBox.appendChild(stack)
+        var heapBox=document.createElement("div");heapBox.className="col";row.appendChild(heapBox)
+        heapBox.appendChild(line("Heap"))
+        var heap=document.createElement("div");heap.style.display="grid";heap.style.gridTemplateColumns="repeat(6,1fr)";heap.style.gap="6px";heap.style.marginTop="6px";heapBox.appendChild(heap)
+        var regs=sub("CPU Registers / Flags");left.appendChild(regs)
+        var regsGrid=document.createElement("div");regsGrid.className="grid";regsGrid.style.gridTemplateColumns="repeat(3,1fr)";regs.appendChild(regsGrid)
+        var regNames=["EAX","EBX","ECX","EDX","ESP","EBP","EIP","RAX","RBX","RCX","RDX","RSP","RBP","RIP"]
+        var state={ip:0,flags:{ZF:0,CF:0,OF:0},regs:{},ptr:{zone:"stack",index:0}}
+        regNames.forEach(function(name){var d=document.createElement("div");d.className="item";d.textContent=name+": 0x0";regsGrid.appendChild(d);state.regs[name]="0x0"})
+        var flagRow=document.createElement("div");flagRow.className="flex";regs.appendChild(flagRow)
+        var zf=line("ZF");var cf=line("CF");var ofl=line("OF");[zf,cf,ofl].forEach(function(e){e.className="badge";flagRow.appendChild(e)})
+        var exec=sub("Instruction Execution");right.appendChild(exec)
+        var code=document.createElement("div");code.className="code";exec.appendChild(code)
+        var snippet=["int *p = malloc(4);","*p = 0x10;","int x = *p;","free(p);","p = NULL;","if(p) *p = 1;","return x;"]
+        snippet.forEach(function(t,i){var d=document.createElement("div");d.textContent=t;d.dataset.i=i;code.appendChild(d)})
+        var controls=document.createElement("div");controls.className="flex";exec.appendChild(controls)
+        var stepBtn=button("Step");var resetBtn=button("Reset","secondary");var playBtn=button("Auto‑Run","secondary");controls.appendChild(stepBtn);controls.appendChild(resetBtn);controls.appendChild(playBtn)
+        var alerts=sub("Safety & Errors");right.appendChild(alerts)
+        var alertList=document.createElement("div");alertList.className="list";alerts.appendChild(alertList)
+        var cells={stack:[],heap:[]}
+        for(var i=0;i<32;i++){var c=document.createElement("div");c.className="item";c.textContent="";c.style.minHeight="22px";c.dataset.status="idle";c.title="stack["+i+"]";c.onclick=(function(idx){return function(){state.ptr={zone:"stack",index:idx}}})(i);stack.appendChild(c);cells.stack.push(c)}
+        for(var j=0;j<24;j++){var c2=document.createElement("div");c2.className="item";c2.textContent="";c2.style.minHeight="22px";c2.dataset.status="idle";c2.title="heap["+j+"]";c2.onclick=(function(idx){return function(){state.ptr={zone:"heap",index:idx}}})(j);heap.appendChild(c2);cells.heap.push(c2)}
+        function render(){
+          Array.prototype.forEach.call(code.children,function(d){d.style.background="";d.style.color=""})
+          if(state.ip<snippet.length){var active=code.children[state.ip];if(active){active.style.background="rgba(77,180,255,0.18)";active.style.color="#0b1b2b"}}
+          zf.textContent="ZF: "+state.flags.ZF;cf.textContent="CF: "+state.flags.CF;ofl.textContent="OF: "+state.flags.OF
+        }
+        function alert(msg,type){var a=document.createElement("div");a.className="item";a.textContent=(type?type.toUpperCase()+": ":"")+msg;alertList.appendChild(a)}
+        function mark(zone,idx,status){var c=(zone==="stack"?cells.stack:cells.heap)[idx];if(!c)return;c.dataset.status=status;c.textContent=status.toUpperCase()}
+        function step(){
+          if(state.ip>=snippet.length){return}
+          if(state.ip===0){mark("heap",2,"alloc")}
+          if(state.ip===3){mark("heap",2,"free");alert("Use‑after‑free","error")}
+          if(state.ip===5){alert("Null pointer check prevents write","warn")}
+          state.flags.ZF=0;render();state.ip+=1
+        }
+        function reset(){state.ip=0;state.flags={ZF:0,CF:0,OF:0};cells.stack.forEach(function(c){c.dataset.status="idle";c.textContent=""});cells.heap.forEach(function(c){c.dataset.status="idle";c.textContent=""});alertList.innerHTML="";render()}
+        stepBtn.onclick=step;resetBtn.onclick=reset;playBtn.onclick=function(){if(timer){clearInterval(timer);timer=null;playBtn.textContent="Auto‑Run"}else{playBtn.textContent="Pause";timer=setInterval(function(){if(state.ip>=snippet.length){clearInterval(timer);timer=null;playBtn.textContent="Auto‑Run";return}step()},700)}}
+        render()
+      },
+      destroy:function(){/* no timers to clear here, handled above */ }
+    }
+  })()
+  // 2. General‑Purpose
+  engine.modules.general=(function(){
+    return {
+      render:function(root){
+        var grid=document.createElement("div");grid.className="split";root.appendChild(grid)
+        var left=document.createElement("div");var right=document.createElement("div");grid.appendChild(left);grid.appendChild(right)
+        var codePanel=sub("Code Viewer");left.appendChild(codePanel)
+        var code=document.createElement("div");code.className="code";codePanel.appendChild(code)
+        var lines=["def hello():","    print('Hello')","","hello()"]
+        lines.forEach(function(l){code.appendChild(line(l))})
+        var outPanel=sub("Output Console");left.appendChild(outPanel)
+        var logBox=document.createElement("div");logBox.className="log";outPanel.appendChild(logBox)
+        var runBtn=button("Run");outPanel.appendChild(runBtn)
+        var loader=sub("Module Loader");right.appendChild(loader)
+        var select=document.createElement("select");select.className="input"
+        ;["core","io","net","algo"].forEach(function(m){var o=document.createElement("option");o.value=m;o.textContent=m;select.appendChild(o)})
+        loader.appendChild(select)
+        var algo=sub("Algorithm Visualizer");right.appendChild(algo)
+        var arr=[5,3,8,1,4];var arrBox=document.createElement("div");arrBox.className="flex";algo.appendChild(arrBox)
+        function renderArr(){arrBox.innerHTML="";arr.forEach(function(v){var b=document.createElement("div");b.className="badge";b.textContent=v;arrBox.appendChild(b)})}
+        renderArr()
+        var stepBtn=button("Sort Step","secondary");algo.appendChild(stepBtn)
+        stepBtn.onclick=function(){for(var i=0;i<arr.length-1;i++){if(arr[i]>arr[i+1]){var t=arr[i];arr[i]=arr[i+1];arr[i+1]=t;break}}renderArr()}
+        runBtn.onclick=function(){log(logBox,"["+select.value+"] Executed module");log(logBox,"Output: Hello")}
+      }
+    }
+  })()
+  // 3. Web
+  engine.modules.web=(function(){
+    return {
+      render:function(root){
+        var grid=document.createElement("div");grid.className="split";root.appendChild(grid)
+        var left=document.createElement("div");var right=document.createElement("div");grid.appendChild(left);grid.appendChild(right)
+        var editor=sub("HTML / CSS / JS Editor");left.appendChild(editor)
+        var html=document.createElement("textarea");html.className="textarea";html.value="<div id='app'>Hello</div>";editor.appendChild(html)
+        var css=document.createElement("textarea");css.className="textarea";css.value="#app{color:cyan;padding:8px}";editor.appendChild(css)
+        var js=document.createElement("textarea");js.className="textarea";js.value="document.getElementById('app').innerText='Live Preview'";editor.appendChild(js)
+        var preview=sub("Live Preview");right.appendChild(preview)
+        var iframe=document.createElement("iframe");iframe.className="iframe";preview.appendChild(iframe)
+        var dom=sub("DOM Inspector");right.appendChild(dom)
+        var list=document.createElement("div");list.className="list";dom.appendChild(list)
+        var theme=sub("Theme Switcher");left.appendChild(theme)
+        var toggle=button("Toggle Theme","secondary");theme.appendChild(toggle)
+        function build(){
+          iframe.srcdoc="<!DOCTYPE html><html><head><style>"+css.value+"</style></head><body>"+html.value+"<script>"+js.value+"<\/script></body></html>"
+          list.innerHTML=""
+          var d=document.createElement("div");d.className="item";d.textContent="Root: body > #app";list.appendChild(d)
+        }
+        [html,css,js].forEach(function(x){x.oninput=build});toggle.onclick=function(){
+          var dark=getComputedStyle(document.documentElement).getPropertyValue("--bg")
+          if(dark.trim()==="#0a0f14"){document.documentElement.style.setProperty("--bg","#f8f9fa");document.documentElement.style.setProperty("--bg2","#e9ecef");document.body.style.color="#0b0f14"}
+          else{document.documentElement.style.setProperty("--bg","#0a0f14");document.documentElement.style.setProperty("--bg2","#0c1218");document.body.style.color="var(--text)"}
+        }
+        build()
+      }
+    }
+  })()
+  // 4. Mobile
+  engine.modules.mobile=(function(){
+    return {
+      render:function(root){
+        var grid=document.createElement("div");grid.className="split";root.appendChild(grid)
+        var left=document.createElement("div");var right=document.createElement("div");grid.appendChild(left);grid.appendChild(right)
+        var device=sub("Device Frame");left.appendChild(device)
+        var frame=document.createElement("div");frame.className="device";device.appendChild(frame)
+        var screen=document.createElement("div");screen.className="screen";screen.textContent="Home";frame.appendChild(screen)
+        var nav=sub("Screen Navigation");right.appendChild(nav)
+        var home=button("Home");var settings=button("Settings","secondary");var about=button("About","secondary");nav.appendChild(home);nav.appendChild(settings);nav.appendChild(about)
+        home.onclick=function(){screen.textContent="Home"};settings.onclick=function(){screen.textContent="Settings"};about.onclick=function(){screen.textContent="About"}
+        var ui=sub("UI Components");right.appendChild(ui)
+        ui.appendChild(line("Button, List, Toggle"))
+        var gesture=sub("Gesture Simulation");left.appendChild(gesture)
+        var tap=button("Tap");var swipe=button("Swipe","secondary");gesture.appendChild(tap);gesture.appendChild(swipe)
+        tap.onclick=function(){screen.textContent="Tapped"};swipe.onclick=function(){screen.textContent="Swiped"}
+      }
+    }
+  })()
+  // 5. Functional
+  engine.modules.functional=(function(){
+    return {
+      render:function(root){
+        var grid=document.createElement("div");grid.className="split";root.appendChild(grid)
+        var left=document.createElement("div");var right=document.createElement("div");grid.appendChild(left);grid.appendChild(right)
+        var pipe=sub("Immutable Data Flow");left.appendChild(pipe)
+        var data=[1,2,3,4];var box=document.createElement("div");box.className="flex";pipe.appendChild(box)
+        function render(){box.innerHTML="";data.forEach(function(v){var b=document.createElement("div");b.className="badge";b.textContent=v;box.appendChild(b)})}
+        render()
+        var mapBtn=button("Map x2");pipe.appendChild(mapBtn);mapBtn.onclick=function(){data=data.map(function(v){return v*2});render()}
+        var rec=sub("Recursion Tree (factorial 4)");right.appendChild(rec)
+        var tree=document.createElement("div");tree.className="list";rec.appendChild(tree)
+        function fact(n){var node=document.createElement("div");node.className="item";node.textContent="fact("+n+")";tree.appendChild(node);return n<=1?1:n*fact(n-1)}
+        fact(4)
+        var conc=sub("Concurrency Mock");left.appendChild(conc)
+        ;[1,2,3].forEach(function(i){var p=document.createElement("div");p.className="process";p.textContent="Process "+i;conc.appendChild(p)})
+        var pure=sub("Pure Function Evaluator");right.appendChild(pure)
+        var inp=document.createElement("input");inp.type="number";inp.className="input";inp.value="5";pure.appendChild(inp)
+        var evalBtn=button("f(x)=x*2");pure.appendChild(evalBtn)
+        var out=document.createElement("div");out.className="item";pure.appendChild(out)
+        evalBtn.onclick=function(){var v=parseFloat(inp.value||"0");out.textContent="Result: "+(v*2)}
+      }
+    }
+  })()
+  // 6. Data & AI
+  engine.modules.data=(function(){
+    return {
+      render:function(root){
+        var grid=document.createElement("div");grid.className="split";root.appendChild(grid)
+        var left=document.createElement("div");var right=document.createElement("div");grid.appendChild(left);grid.appendChild(right)
+        var nb=sub("Notebook");left.appendChild(nb)
+        var cellBtn=button("Run Cell");nb.appendChild(cellBtn)
+        var cellOut=document.createElement("div");cellOut.className="log";nb.appendChild(cellOut)
+        var charts=sub("Charts");right.appendChild(charts)
+        var bars=document.createElement("div");bars.className="flex";charts.appendChild(bars)
+        ;[2,5,3,6].forEach(function(h){var bar=document.createElement("div");bar.style.height=(h*20)+"px";bar.style.width="20px";bar.style.background="linear-gradient(180deg, var(--accent), var(--accent2))";bar.style.borderRadius="6px";bars.appendChild(bar)})
+        var ds=sub("Dataset Preview");left.appendChild(ds)
+        var table=document.createElement("table");table.className="table";ds.appendChild(table)
+        table.innerHTML="<tr><th>id</th><th>value</th></tr><tr><td>1</td><td>42</td></tr><tr><td>2</td><td>17</td></tr>"
+        var model=sub("Model Output");right.appendChild(model)
+        var mOut=document.createElement("div");mOut.className="item";model.appendChild(mOut)
+        cellBtn.onclick=function(){log(cellOut,"Cell executed");mOut.textContent="Prediction: "+(Math.random().toFixed(3))}
+      }
+    }
+  })()
+  // 7. Scripting
+  engine.modules.scripting=(function(){
+    return {
+      render:function(root){
+        var grid=document.createElement("div");grid.className="split";root.appendChild(grid)
+        var left=document.createElement("div");var right=document.createElement("div");grid.appendChild(left);grid.appendChild(right)
+        var term=sub("Terminal");left.appendChild(term)
+        var out=document.createElement("div");out.className="log";term.appendChild(out)
+        var run=button("Run Script");term.appendChild(run)
+        var fs=sub("File System Mock");right.appendChild(fs)
+        var tree=document.createElement("div");tree.className="list";fs.appendChild(tree)
+        ;["/home","/home/user","/home/user/app"].forEach(function(p){var i=document.createElement("div");i.className="item";i.textContent=p;tree.appendChild(i)})
+        run.onclick=function(){log(out,"$ bash deploy.sh");log(out,"Deployment complete")}
+      }
+    }
+  })()
+  // 8. Database
+  engine.modules.database=(function(){
+    return {
+      render:function(root){
+        var grid=document.createElement("div");grid.className="split";root.appendChild(grid)
+        var left=document.createElement("div");var right=document.createElement("div");grid.appendChild(left);grid.appendChild(right)
+        var editor=sub("Query Editor");left.appendChild(editor)
+        var ta=document.createElement("textarea");ta.className="textarea";ta.value="SELECT * FROM users";editor.appendChild(ta)
+        var run=button("Execute");editor.appendChild(run)
+        var schema=sub("Schema Explorer");right.appendChild(schema)
+        var sList=document.createElement("div");sList.className="list";schema.appendChild(sList)
+        ;["users(id,name)","orders(id,total)"].forEach(function(t){var i=document.createElement("div");i.className="item";i.textContent=t;sList.appendChild(i)})
+        var result=sub("Result");left.appendChild(result)
+        var table=document.createElement("table");table.className="table";result.appendChild(table)
+        var logs=sub("Execution Logs");right.appendChild(logs)
+        var logBox=document.createElement("div");logBox.className="log";logs.appendChild(logBox)
+        run.onclick=function(){
+          log(logBox,"Executing: "+ta.value)
+          table.innerHTML="<tr><th>id</th><th>name</th></tr><tr><td>1</td><td>alice</td></tr><tr><td>2</td><td>bob</td></tr>"
+        }
+      }
+    }
+  })()
+  // 9. Game Dev
+  engine.modules.gamedev=(function(){
+    return {
+      render:function(root){
+        var grid=document.createElement("div");grid.className="split";root.appendChild(grid)
+        var left=document.createElement("div");var right=document.createElement("div");grid.appendChild(left);grid.appendChild(right)
+        var scenePanel=sub("Scene Preview");left.appendChild(scenePanel)
+        var scene=document.createElement("div");scene.className="scene";scenePanel.appendChild(scene)
+        var node=document.createElement("div");node.className="node";scene.appendChild(node)
+        var inspector=sub("Inspector");right.appendChild(inspector)
+        var pos=document.createElement("div");pos.className="item";pos.textContent="Position: (20,20)";inspector.appendChild(pos)
+        var move=button("Move Right");inspector.appendChild(move)
+        move.onclick=function(){var x=node.offsetLeft+20;node.style.left=x+"px";pos.textContent="Position: ("+x+","+node.offsetTop+")"}
+        var hierarchy=sub("Scene Hierarchy");right.appendChild(hierarchy)
+        var list=document.createElement("div");list.className="list";hierarchy.appendChild(list)
+        ;["Root","Camera","Player"].forEach(function(n){var i=document.createElement("div");i.className="item";i.textContent=n;list.appendChild(i)})
+      }
+    }
+  })()
+  // 10. Embedded/IoT
+  engine.modules.embedded=(function(){
+    return {
+      render:function(root){
+        var grid=document.createElement("div");grid.className="split";root.appendChild(grid)
+        var left=document.createElement("div");var right=document.createElement("div");grid.appendChild(left);grid.appendChild(right)
+        var gpioPanel=sub("GPIO");left.appendChild(gpioPanel)
+        var gp=document.createElement("div");gp.className="gpio";gpioPanel.appendChild(gp)
+        var pins=[]
+        for(var i=0;i<16;i++){var p=document.createElement("div");p.className="pin";p.textContent="P"+i;p.onclick=function(e){e.target.classList.toggle("on")};pins.push(p);gp.appendChild(p)}
+        var sensors=sub("Sensors");right.appendChild(sensors)
+        var sLog=document.createElement("div");sLog.className="log";sensors.appendChild(sLog)
+        var fw=sub("Firmware Logs");left.appendChild(fw)
+        var fwLog=document.createElement("div");fwLog.className="log";fw.appendChild(fwLog)
+        var mc=sub("Microcontroller Diagram");right.appendChild(mc)
+        var diag=document.createElement("div");diag.className="grid";diag.style.gridTemplateColumns="repeat(4,1fr)";mc.appendChild(diag)
+        for(var j=0;j<16;j++){var d=document.createElement("div");d.className="item";d.textContent="Pin "+j;diag.appendChild(d)}
+        var timer=setInterval(function(){log(sLog,"Temp: "+(20+Math.floor(Math.random()*5))+"°C");log(fwLog,"Tick")},1200)
+        engine.modules.embedded.destroy=function(){clearInterval(timer)}
+      },
+      destroy:function(){}
+    }
+  })()
+  // 11. Blockchain
+  engine.modules.blockchain=(function(){
+    return {
+      render:function(root){
+        var grid=document.createElement("div");grid.className="split";root.appendChild(grid)
+        var left=document.createElement("div");var right=document.createElement("div");grid.appendChild(left);grid.appendChild(right)
+        var editor=sub("Contract Editor");left.appendChild(editor)
+        var ta=document.createElement("textarea");ta.className="textarea";ta.value="contract MyToken {}";editor.appendChild(ta)
+        var abi=sub("ABI Viewer");right.appendChild(abi)
+        var abiBox=document.createElement("div");abiBox.className="code";abi.appendChild(abiBox)
+        abiBox.textContent='[{"name":"transfer","inputs":["to","amount"]}]'
+        var tx=sub("Transaction Simulator");left.appendChild(tx)
+        var send=button("Send");tx.appendChild(send)
+        var statePanel=sub("State Explorer");right.appendChild(statePanel)
+        var stateBox=document.createElement("div");stateBox.className="list";statePanel.appendChild(stateBox)
+        var bal=100
+        send.onclick=function(){bal-=1;var e=document.createElement("div");e.className="item";e.textContent="Tx: -1 token";stateBox.appendChild(e)}
+      }
+    }
+  })()
+  // 12. Legacy
+  engine.modules.legacy=(function(){
+    return {
+      render:function(root){
+        var grid=document.createElement("div");grid.className="split";root.appendChild(grid)
+        var left=document.createElement("div");var right=document.createElement("div");grid.appendChild(left);grid.appendChild(right)
+        var mainframe=sub("Mainframe Console");left.appendChild(mainframe)
+        var consoleBox=document.createElement("div");consoleBox.className="log";consoleBox.style.color="#00ff66";mainframe.appendChild(consoleBox)
+        var run=button("Run Batch");mainframe.appendChild(run)
+        var job=sub("Batch Job Simulator");right.appendChild(job)
+        var prog=document.createElement("div");prog.className="progress";job.appendChild(prog)
+        var bar=document.createElement("div");bar.className="bar";prog.appendChild(bar)
+        var logs=sub("Logs");right.appendChild(logs)
+        var l=document.createElement("div");l.className="log";logs.appendChild(l)
+        run.onclick=function(){var pct=0;consoleBox.textContent="JOB START";var t=setInterval(function(){pct+=10;bar.style.width=pct+"%";log(l,"Progress "+pct+"%");if(pct>=100){clearInterval(t);consoleBox.textContent="JOB DONE"}},300)}
+      }
+    }
+  })()
+  // 13. Academic
+  engine.modules.academic=(function(){
+    return {
+      render:function(root){
+        var grid=document.createElement("div");grid.className="split";root.appendChild(grid)
+        var left=document.createElement("div");var right=document.createElement("div");grid.appendChild(left);grid.appendChild(right)
+        var logic=sub("Rule Evaluation Tree");left.appendChild(logic)
+        var tree=document.createElement("div");tree.className="list";logic.appendChild(tree)
+        ;["Rule: parent(X,Y)","Query: parent(alice,?)","Result: bob"].forEach(function(t){var i=document.createElement("div");i.className="item";i.textContent=t;tree.appendChild(i)})
+        var infer=sub("Inference Graph");right.appendChild(infer)
+        var g=document.createElement("div");g.className="list";infer.appendChild(g)
+        ;["alice -> bob","bob -> charlie"].forEach(function(t){var i=document.createElement("div");i.className="item";i.textContent=t;g.appendChild(i)})
+        var interp=sub("Interpreter Output");left.appendChild(interp)
+        var out=document.createElement("div");out.className="log";interp.appendChild(out)
+        var rec=sub("Recursion Visualization");right.appendChild(rec)
+        var btn=button("Traverse");rec.appendChild(btn)
+        btn.onclick=function(){out.innerHTML="";function traverse(n){log(out,"visit("+n+")");if(n>0)traverse(n-1)}traverse(3)}
+      }
+    }
+  })()
+  // bootstrap
+  engine.mount("systems")
+  renderSelector()
+})()
+</script>
+</body>
+</html>
